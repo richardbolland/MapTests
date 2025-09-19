@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rive • Map Test</title>
+  <style>
+    html, body { height: 100%; }
+    body { margin: 0; background: #fff; font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; }
+    #rive-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #fff; }
+    /* Optional: simple helper to show a loading state while the .riv file initializes */
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 14px; color: #444; }
+    #loading.hide { display: none; }
+  </style>
+</head>
+<body>
+  <div id="loading">Loading Rive…</div>
+  <canvas id="rive-canvas"></canvas>
+
+  <!-- Rive WebGL2 runtime -->
+  <script src="https://unpkg.com/@rive-app/webgl2@2" crossorigin="anonymous"></script>
+  <script>
+    // Basic, no data-binding and no layout logic.
+    // Uses a single artboard ("Viewport") and state machine ("State Machine 1").
+
+    const canvas = document.getElementById('rive-canvas');
+    const loadingEl = document.getElementById('loading');
+
+    let riveInstance = null;
+
+    function resizeCanvasToDisplaySize() {
+      // Keep pixels crisp on HiDPI displays.
+      const dpr = window.devicePixelRatio || 1;
+      const { clientWidth: cssW, clientHeight: cssH } = canvas;
+      const needResize = canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr);
+      if (needResize) {
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+      }
+      // Let the Rive renderer know the canvas changed.
+      try { riveInstance?.resizeDrawingSurfaceToCanvas(); } catch {}
+    }
+
+    // Create and start the Rive file
+    const r = new rive.Rive({
+      src: 'maptest.riv',
+      canvas,
+      autoplay: true,
+      artboard: 'Viewport',
+      stateMachines: ['State Machine 1'],
+      onLoad: () => {
+        riveInstance = r; // keep a reference once loaded
+        resizeCanvasToDisplaySize();
+        loadingEl.classList.add('hide');
+      },
+      // Optional error handler makes debugging easier in dev
+      onError: (e) => {
+        console.error('Rive load error:', e);
+        loadingEl.textContent = 'Failed to load maptest.riv';
+      }
+    });
+
+    // Handle resizes
+    const ro = new ResizeObserver(() => resizeCanvasToDisplaySize());
+    ro.observe(canvas);
+    window.addEventListener('orientationchange', resizeCanvasToDisplaySize);
+    window.addEventListener('resize', resizeCanvasToDisplaySize);
+
+    // Expose for quick console debugging (optional)
+    window.riveApp = {
+      get rive() { return riveInstance; },
+      play: () => riveInstance?.play(),
+      pause: () => riveInstance?.pause(),
+      reset: () => {
+        if (!riveInstance) return;
+        // Replays the state machine from the beginning
+        riveInstance.pause();
+        riveInstance.reset();
+        riveInstance.play();
+      }
+    };
+  </script>
+</body>
+</html>
